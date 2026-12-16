@@ -1,0 +1,14 @@
+{
+  "id": "ble",
+  "name": "banglejs2-transport",
+  "shortName": "ble",
+  "version": "0.01",
+  "description": "Generic BLE NUS file transport service for Bangle.js 2 apps.",
+  "type": "bootloader",
+  "tags": "ble,bluetooth,transport",
+  "supports": ["BANGLEJS2"],
+  "readme": "README.md",
+  "storage": [
+    { "name": "ble.boot.js", "url": "boot.js" }
+  ]
+}

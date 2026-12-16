@@ -1,0 +1,44 @@
+import { resetTransport, sendFile, sendFiles } from "./transport";
+import { BLE } from "./types";
+
+const ble: BLE = {
+  sendFile,
+  sendFiles,
+};
+
+function teardown(): void {
+  resetTransport();
+  (E as unknown as { removeListener: (e: string, fn: () => void) => void }).removeListener(
+    "kill",
+    teardown,
+  );
+  if (
+    typeof NRF !== "undefined" &&
+    typeof (NRF as unknown as { removeListener?: unknown }).removeListener === "function"
+  ) {
+    (NRF as unknown as { removeListener: (e: string, fn: () => void) => void }).removeListener(
+      "disconnect",
+      resetTransport,
+    );
+  }
+}
+
+function init(): void {
+  const prev = (global as unknown as { __bleTeardown?: () => void }).__bleTeardown;
+  if (typeof prev === "function") {
+    try {
+      prev();
+    } catch (_e) {
+      // Ignore stale flash-mapped teardown from a replaced boot file
+    }
+  }
+  (global as unknown as { __bleTeardown?: () => void }).__bleTeardown = teardown;
+  (global as unknown as { BLE: BLE }).BLE = ble;
+
+  E.on("kill", teardown);
+  if (typeof NRF !== "undefined") {
+    NRF.on("disconnect", resetTransport);
+  }
+}
+
+init();

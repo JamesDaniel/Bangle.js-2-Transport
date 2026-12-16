@@ -1,0 +1,15 @@
+{
+  "name": "banglejs2-transport",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Generic BLE NUS file transport service (ble) for Bangle.js 2 apps",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "build": "node build.mjs",
+    "package": "tsc --noEmit && node build.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0",
+    "typescript": "^5.7.0"
+  }
+}
