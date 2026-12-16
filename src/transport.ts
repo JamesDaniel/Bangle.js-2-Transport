@@ -108,3 +108,68 @@ export function sendFiles(filenames: string[]): void {
     Bluetooth.println(`${BLE_PREFIX}:ERR:${e}`);
   }
 }
+
+// TODO to be replaced by a function exposed from banglejs2_
+function eraseStorageFile(filename: string): boolean {
+  const storage = require("Storage");
+  let erased = false;
+  try {
+    const f = storage.open(filename, "r");
+    if (
+      ((f.getLength() || 0) > 0 || storage.read(filename + String.fromCharCode(1)) !== undefined) &&
+      typeof f.erase === "function"
+    ) {
+      f.erase();
+      erased = true;
+    }
+  } catch (_e) {
+    // Fall through to Storage.erase
+  }
+  if (!erased) {
+    try {
+      if (storage.read(filename) !== undefined) {
+        storage.erase(filename);
+        erased = true;
+      }
+    } catch (_e) {
+      return false;
+    }
+  }
+  return erased;
+}
+
+/**
+ * Erases one or more StorageFiles (or regular Storage files) from flash and
+ * prints `BLE:DEL:<count>` (or `BLE:ERR:<msg>` on error).
+ */
+export function deleteFiles(filenames: string | string[]): void {
+  if (busy) {
+    Bluetooth.println(`${BLE_PREFIX}:ERR:busy`);
+    return;
+  }
+
+  let list: string[];
+  if (typeof filenames === "string" && filenames.length > 0) {
+    list = [filenames];
+  } else if (Array.isArray(filenames)) {
+    list = filenames;
+  } else {
+    Bluetooth.println(`${BLE_PREFIX}:ERR:invalid filenames`);
+    return;
+  }
+
+  busy = true;
+  try {
+    let deleted = 0;
+    for (let i = 0; i < list.length; i++) {
+      const name = list[i];
+      if (!name || typeof name !== "string") continue;
+      if (eraseStorageFile(name)) deleted++;
+    }
+    busy = false;
+    Bluetooth.println(`${BLE_PREFIX}:DEL:${deleted}`);
+  } catch (e) {
+    busy = false;
+    Bluetooth.println(`${BLE_PREFIX}:ERR:${e}`);
+  }
+}

@@ -6,4 +6,6 @@ export interface BLE {
   sendFile(filename: string): void;
   /** Streams multiple StorageFiles back-to-back as one concatenated NUS stream. */
   sendFiles(filenames: string[]): void;
+  /** Erases one or more StorageFiles (or regular Storage files) and prints `BLE:DEL:<count>`. */
+  delete(filenames: string | string[]): void;
 }

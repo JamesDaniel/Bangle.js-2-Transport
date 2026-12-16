@@ -1,9 +1,10 @@
-import { resetTransport, sendFile, sendFiles } from "./transport";
+import { deleteFiles, resetTransport, sendFile, sendFiles } from "./transport";
 import { BLE } from "./types";
 
 const ble: BLE = {
   sendFile,
   sendFiles,
+  delete: deleteFiles,
 };
 
 function teardown(): void {
