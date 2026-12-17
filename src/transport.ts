@@ -1,7 +1,23 @@
-import { BLE_PREFIX, CHUNK_SIZE } from "./types";
+import { BioAPI, BLE_PREFIX, CHUNK_SIZE, StorageDB } from "./types";
 
 let busy = false;
 let transferId = 0;
+
+function getDB(): StorageDB | undefined {
+  const db = (global as unknown as { DB?: StorageDB }).DB;
+  if (!db) {
+    Bluetooth.println(`${BLE_PREFIX}:ERR:DB unavailable`);
+  }
+  return db;
+}
+
+function getBio(): BioAPI | undefined {
+  const bio = (global as unknown as { BIO?: BioAPI }).BIO;
+  if (!bio) {
+    Bluetooth.println(`${BLE_PREFIX}:ERR:BIO unavailable`);
+  }
+  return bio;
+}
 
 /**
  * Clears active transfer state and invalidates any in-flight pipe callbacks
@@ -13,51 +29,8 @@ export function resetTransport(): void {
 }
 
 /**
- * Streams a single StorageFile over BLE NUS:
- * `BLE:BEGIN:<size>`, raw bytes in 128-byte chunks, `BLE:EOF`
- * (or `BLE:SKIP` if missing/empty, `BLE:ERR:<msg>` on error).
- */
-export function sendFile(filename: string): void {
-  if (busy) {
-    Bluetooth.println(`${BLE_PREFIX}:ERR:busy`);
-    return;
-  }
-  if (!filename || typeof filename !== "string") {
-    Bluetooth.println(`${BLE_PREFIX}:ERR:invalid filename`);
-    return;
-  }
-
-  busy = true;
-  const myId = ++transferId;
-  try {
-    const f = require("Storage").open(filename, "r");
-    const size = f.getLength() || 0;
-    if (size === 0) {
-      busy = false;
-      Bluetooth.println(`${BLE_PREFIX}:SKIP`);
-      return;
-    }
-
-    Bluetooth.println(`${BLE_PREFIX}:BEGIN:${size}`);
-    // Native pipe handles BLE TX flow control.
-    f.pipe(Bluetooth, {
-      chunkSize: CHUNK_SIZE,
-      end: false,
-      complete: () => {
-        if (transferId !== myId) return;
-        busy = false;
-        Bluetooth.println(`${BLE_PREFIX}:EOF`);
-      },
-    });
-  } catch (e) {
-    if (transferId === myId) busy = false;
-    Bluetooth.println(`${BLE_PREFIX}:ERR:${e}`);
-  }
-}
-
-/**
- * Streams all non-empty StorageFiles in `filenames` back-to-back as one stream:
- * `BLE:STREAM:BEGIN:<totalBytes>`, raw bytes, `BLE:STREAM:END`
+ * Streams all StorageFiles in `filenames` back-to-back as one raw stream:
+ * `BLE:STREAM:BEGIN`, raw bytes, `BLE:STREAM:END`
  * (or `BLE:ERR:<msg>` on error).
  */
 export function sendFiles(filenames: string[]): void {
@@ -72,75 +45,39 @@ export function sendFiles(filenames: string[]): void {
 
   busy = true;
   const myId = ++transferId;
-  try {
-    const handles: StorageFile[] = [];
-    let total = 0;
-    for (let i = 0; i < filenames.length; i++) {
-      const name = filenames[i];
-      if (!name || typeof name !== "string") continue;
-      const f = require("Storage").open(name, "r");
-      const size = f.getLength() || 0;
-      if (size > 0) {
-        total += size;
-        handles.push(f);
-      }
+  Bluetooth.println(`${BLE_PREFIX}:STREAM:BEGIN`);
+
+  const pipeNext = (i: number): void => {
+    if (transferId !== myId) return;
+    if (i >= filenames.length) {
+      busy = false;
+      Bluetooth.println(`${BLE_PREFIX}:STREAM:END`);
+      return;
     }
-
-    Bluetooth.println(`${BLE_PREFIX}:STREAM:BEGIN:${total}`);
-
-    const pipeNext = (i: number): void => {
-      if (transferId !== myId) return;
-      if (i >= handles.length) {
-        busy = false;
-        Bluetooth.println(`${BLE_PREFIX}:STREAM:END`);
-        return;
-      }
+    const name = filenames[i];
+    if (!name || typeof name !== "string") {
+      pipeNext(i + 1);
+      return;
+    }
+    try {
+      const f = require("Storage").open(name, "r");
       // Native pipe handles BLE TX flow control.
-      handles[i].pipe(Bluetooth, {
+      f.pipe(Bluetooth, {
         chunkSize: CHUNK_SIZE,
         end: false,
         complete: () => pipeNext(i + 1),
       });
-    };
-    pipeNext(0);
-  } catch (e) {
-    if (transferId === myId) busy = false;
-    Bluetooth.println(`${BLE_PREFIX}:ERR:${e}`);
-  }
-}
-
-// TODO to be replaced by a function exposed from banglejs2_
-function eraseStorageFile(filename: string): boolean {
-  const storage = require("Storage");
-  let erased = false;
-  try {
-    const f = storage.open(filename, "r");
-    if (
-      ((f.getLength() || 0) > 0 || storage.read(filename + String.fromCharCode(1)) !== undefined) &&
-      typeof f.erase === "function"
-    ) {
-      f.erase();
-      erased = true;
+    } catch (e) {
+      if (transferId === myId) busy = false;
+      Bluetooth.println(`${BLE_PREFIX}:ERR:${e}`);
     }
-  } catch (_e) {
-    // Fall through to Storage.erase
-  }
-  if (!erased) {
-    try {
-      if (storage.read(filename) !== undefined) {
-        storage.erase(filename);
-        erased = true;
-      }
-    } catch (_e) {
-      return false;
-    }
-  }
-  return erased;
+  };
+  pipeNext(0);
 }
 
 /**
- * Erases one or more StorageFiles (or regular Storage files) from flash and
- * prints `BLE:DEL:<count>` (or `BLE:ERR:<msg>` on error).
+ * Deletes one or more closed 0db files via `DB.deleteFiles` and prints `BLE:DEL:<count>`
+ * (or `BLE:ERR:<msg>` on error).
  */
 export function deleteFiles(filenames: string | string[]): void {
   if (busy) {
@@ -158,16 +95,179 @@ export function deleteFiles(filenames: string | string[]): void {
     return;
   }
 
+  const db = getDB();
+  if (!db) return;
+
   busy = true;
   try {
-    let deleted = 0;
-    for (let i = 0; i < list.length; i++) {
-      const name = list[i];
-      if (!name || typeof name !== "string") continue;
-      if (eraseStorageFile(name)) deleted++;
-    }
+    const deleted = db.deleteFiles(list);
     busy = false;
     Bluetooth.println(`${BLE_PREFIX}:DEL:${deleted}`);
+  } catch (e) {
+    busy = false;
+    Bluetooth.println(`${BLE_PREFIX}:ERR:${e}`);
+  }
+}
+
+/**
+ * Refreshes `DB`'s in-memory list of all 0db files from flash and prints `BLE:LOADED`
+ * (or `BLE:ERR:<msg>` on error).
+ */
+export function loadListOfAllFiles(): void {
+  if (busy) {
+    Bluetooth.println(`${BLE_PREFIX}:ERR:busy`);
+    return;
+  }
+
+  const db = getDB();
+  if (!db) return;
+
+  busy = true;
+  try {
+    db.loadListOfAllFiles();
+    busy = false;
+    Bluetooth.println(`${BLE_PREFIX}:LOADED`);
+  } catch (e) {
+    busy = false;
+    Bluetooth.println(`${BLE_PREFIX}:ERR:${e}`);
+  }
+}
+
+/**
+ * Streams closed 0db filenames from `DB.listSyncableFiles`:
+ * `BLE:FILES:BEGIN:<count>`, one filename per line (chunked for BLE TX flow control),
+ * `BLE:FILES:END` (or `BLE:ERR:<msg>` on error).
+ */
+export function listSyncableFiles(): void {
+  if (busy) {
+    Bluetooth.println(`${BLE_PREFIX}:ERR:busy`);
+    return;
+  }
+
+  const db = getDB();
+  if (!db) return;
+
+  busy = true;
+  const myId = ++transferId;
+  try {
+    const list = db.listSyncableFiles();
+    Bluetooth.println(`${BLE_PREFIX}:FILES:BEGIN:${list.length}`);
+
+    let idx = 0;
+    const sendBatch = (): void => {
+      if (transferId !== myId) return;
+      let chunk = "";
+      while (idx < list.length && chunk.length + list[idx].length + 1 <= CHUNK_SIZE) {
+        chunk += `${list[idx]}\n`;
+        idx++;
+      }
+      if (chunk.length > 0) {
+        Bluetooth.write(chunk);
+      }
+      if (idx < list.length) {
+        setTimeout(sendBatch, 20);
+      } else {
+        busy = false;
+        Bluetooth.println(`${BLE_PREFIX}:FILES:END`);
+      }
+    };
+    sendBatch();
+  } catch (e) {
+    if (transferId === myId) busy = false;
+    Bluetooth.println(`${BLE_PREFIX}:ERR:${e}`);
+  }
+}
+
+/**
+ * Queries `DB.getStorageMeta` and prints `BLE:META:<json>` (or `BLE:ERR:<msg>` on error).
+ */
+export function getStorageMeta(): void {
+  if (busy) {
+    Bluetooth.println(`${BLE_PREFIX}:ERR:busy`);
+    return;
+  }
+
+  const db = getDB();
+  if (!db) return;
+
+  busy = true;
+  try {
+    const meta = db.getStorageMeta();
+    busy = false;
+    Bluetooth.println(`${BLE_PREFIX}:META:${JSON.stringify(meta)}`);
+  } catch (e) {
+    busy = false;
+    Bluetooth.println(`${BLE_PREFIX}:ERR:${e}`);
+  }
+}
+
+/**
+ * Compacts flash storage from RAM (since `Storage.compact()` moves `.boot0` in flash and
+ * invalidates flash-mapped JS functions), prints `BLE:COMPACTED`, then reloads the watch
+ * via `load()` so `.boot0` (`0db`, `bio`, `ble`) re-initializes from its new flash addresses.
+ */
+export function compactStorage(): void {
+  if (busy) {
+    Bluetooth.println(`${BLE_PREFIX}:ERR:busy`);
+    return;
+  }
+
+  busy = true;
+  // Build the script via Array.join so Espruino allocates it in RAM rather than flash.
+  const ramScript = [
+    "try{",
+    'require("Storage").compact();',
+    `Bluetooth.println("${BLE_PREFIX}:COMPACTED");`,
+    "setTimeout(load,200);",
+    "}catch(e){",
+    `Bluetooth.println("${BLE_PREFIX}:ERR:"+e);`,
+    "}",
+  ].join("");
+  setTimeout(ramScript as unknown as () => void, 50);
+}
+
+/**
+ * Starts biometric sensors via `BIO.start` and prints `BLE:BIO:STARTED`
+ * (or `BLE:ERR:<msg>` on error).
+ */
+export function startBio(): void {
+  if (busy) {
+    Bluetooth.println(`${BLE_PREFIX}:ERR:busy`);
+    return;
+  }
+
+  const bio = getBio();
+  if (!bio) return;
+
+  busy = true;
+  try {
+    bio.start();
+    busy = false;
+    Bluetooth.println(`${BLE_PREFIX}:BIO:STARTED`);
+  } catch (e) {
+    busy = false;
+    Bluetooth.println(`${BLE_PREFIX}:ERR:${e}`);
+  }
+}
+
+/**
+ * Stops biometric sensors via `BIO.stop` and prints `BLE:BIO:STOPPED`
+ * (or `BLE:ERR:<msg>` on error).
+ */
+export function stopBio(): void {
+  if (busy) {
+    Bluetooth.println(`${BLE_PREFIX}:ERR:busy`);
+    return;
+  }
+
+  const bio = getBio();
+  if (!bio) return;
+
+  busy = true;
+  try {
+    bio.stop();
+    busy = false;
+    Bluetooth.println(`${BLE_PREFIX}:BIO:STOPPED`);
   } catch (e) {
     busy = false;
     Bluetooth.println(`${BLE_PREFIX}:ERR:${e}`);

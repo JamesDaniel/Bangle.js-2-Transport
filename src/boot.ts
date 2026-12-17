@@ -1,10 +1,25 @@
-import { deleteFiles, resetTransport, sendFile, sendFiles } from "./transport";
+import {
+  compactStorage,
+  deleteFiles,
+  getStorageMeta,
+  listSyncableFiles,
+  loadListOfAllFiles,
+  resetTransport,
+  sendFiles,
+  startBio,
+  stopBio,
+} from "./transport";
 import { BLE } from "./types";
 
 const ble: BLE = {
-  sendFile,
   sendFiles,
   delete: deleteFiles,
+  loadListOfAllFiles,
+  listSyncableFiles,
+  getStorageMeta,
+  compactStorage,
+  startBio,
+  stopBio,
 };
 
 function teardown(): void {

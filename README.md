@@ -6,23 +6,38 @@ Generic BLE NUS file transport service for Bangle.js 2 apps. Exposes `global.BLE
 
 ```ts
 interface BLE {
-  sendFile(filename: string): void;
   sendFiles(filenames: string[]): void;
   delete(filenames: string | string[]): void;
+  loadListOfAllFiles(): void;
+  listSyncableFiles(): void;
+  getStorageMeta(): void;
+  compactStorage(): void;
+  startBio(): void;
+  stopBio(): void;
 }
 ```
 
-- `BLE.sendFile(filename)` — Streams a single `StorageFile` over BLE NUS in 128-byte chunks.
 - `BLE.sendFiles(filenames)` — Streams all non-empty `StorageFile`s in `filenames` back-to-back as one concatenated NUS stream.
-- `BLE.delete(filenames)` — Erases one or more `StorageFile`s (or regular `Storage` files) from flash and responds with the number of files deleted.
+- `BLE.delete(filenames)` — Delegates deleting closed `0db` files to `DB.deleteFiles` and responds with the number of files deleted.
+- `BLE.loadListOfAllFiles()` — Delegates scanning flash for all `0db` files to `DB.loadListOfAllFiles`.
+- `BLE.listSyncableFiles()` — Streams closed `0db` filenames from `DB.listSyncableFiles` (in-memory, chunked for BLE TX flow control).
+- `BLE.getStorageMeta()` — Queries `DB.getStorageMeta` and responds with JSON storage stats in MB.
+- `BLE.compactStorage()` — Delegates flash compaction to `DB.compactStorage`.
+- `BLE.startBio()` — Starts biometric sensors via `BIO.start`.
+- `BLE.stopBio()` — Stops biometric sensors via `BIO.stop`.
 
 ## Wire Protocol
 
 | Call | Start Frame | Body | End / Error Frames |
 |---|---|---|---|
-| `BLE.sendFile(name)` | `BLE:BEGIN:<size>` | Raw file bytes | `BLE:EOF` · `BLE:SKIP` (missing/0-byte) · `BLE:ERR:<msg>` |
-| `BLE.sendFiles(names)` | `BLE:STREAM:BEGIN:<totalBytes>` | Concatenated file bytes | `BLE:STREAM:END` · `BLE:ERR:<msg>` |
+| `BLE.sendFiles(names)` | `BLE:STREAM:BEGIN` | Concatenated file bytes | `BLE:STREAM:END` · `BLE:ERR:<msg>` |
 | `BLE.delete(names)` | — | — | `BLE:DEL:<count>` · `BLE:ERR:<msg>` |
+| `BLE.loadListOfAllFiles()` | — | — | `BLE:LOADED` · `BLE:ERR:<msg>` |
+| `BLE.listSyncableFiles()` | `BLE:FILES:BEGIN:<count>` | One filename per line | `BLE:FILES:END` · `BLE:ERR:<msg>` |
+| `BLE.getStorageMeta()` | — | — | `BLE:META:<json>` · `BLE:ERR:<msg>` |
+| `BLE.compactStorage()` | — | — | `BLE:COMPACTED` · `BLE:ERR:<msg>` |
+| `BLE.startBio()` | — | — | `BLE:BIO:STARTED` · `BLE:ERR:<msg>` |
+| `BLE.stopBio()` | — | — | `BLE:BIO:STOPPED` · `BLE:ERR:<msg>` |
 | Overlapping call while active | — | — | `BLE:ERR:busy` |
 
 Transfer state resets automatically on completion, error, or `NRF` disconnect.
