@@ -3,6 +3,13 @@ import { BioAPI, BLE_PREFIX, CHUNK_SIZE, StorageDB } from "./types";
 let busy = false;
 let transferId = 0;
 
+function setBusy(active: boolean): void {
+  if (busy === active) return;
+  busy = active;
+  (global as unknown as { __bleBusy?: boolean }).__bleBusy = active;
+  (Bangle as unknown as { emit: (e: string, v: boolean) => void }).emit("ble:busy", active);
+}
+
 function getDB(): StorageDB | undefined {
   const db = (global as unknown as { DB?: StorageDB }).DB;
   if (!db) {
@@ -24,7 +31,7 @@ function getBio(): BioAPI | undefined {
  * (called on BLE disconnect or boot teardown).
  */
 export function resetTransport(): void {
-  busy = false;
+  setBusy(false);
   transferId++;
 }
 
@@ -43,14 +50,14 @@ export function sendFiles(filenames: string[]): void {
     return;
   }
 
-  busy = true;
+  setBusy(true);
   const myId = ++transferId;
   Bluetooth.println(`${BLE_PREFIX}:STREAM:BEGIN`);
 
   const pipeNext = (i: number): void => {
     if (transferId !== myId) return;
     if (i >= filenames.length) {
-      busy = false;
+      setBusy(false);
       Bluetooth.println(`${BLE_PREFIX}:STREAM:END`);
       return;
     }
@@ -68,7 +75,7 @@ export function sendFiles(filenames: string[]): void {
         complete: () => pipeNext(i + 1),
       });
     } catch (e) {
-      if (transferId === myId) busy = false;
+      if (transferId === myId) setBusy(false);
       Bluetooth.println(`${BLE_PREFIX}:ERR:${e}`);
     }
   };
@@ -98,13 +105,13 @@ export function deleteFiles(filenames: string | string[]): void {
   const db = getDB();
   if (!db) return;
 
-  busy = true;
+  setBusy(true);
   try {
     const deleted = db.deleteFiles(list);
-    busy = false;
+    setBusy(false);
     Bluetooth.println(`${BLE_PREFIX}:DEL:${deleted}`);
   } catch (e) {
-    busy = false;
+    setBusy(false);
     Bluetooth.println(`${BLE_PREFIX}:ERR:${e}`);
   }
 }
@@ -122,13 +129,13 @@ export function loadListOfAllFiles(): void {
   const db = getDB();
   if (!db) return;
 
-  busy = true;
+  setBusy(true);
   try {
     db.loadListOfAllFiles();
-    busy = false;
+    setBusy(false);
     Bluetooth.println(`${BLE_PREFIX}:LOADED`);
   } catch (e) {
-    busy = false;
+    setBusy(false);
     Bluetooth.println(`${BLE_PREFIX}:ERR:${e}`);
   }
 }
@@ -147,7 +154,7 @@ export function listSyncableFiles(): void {
   const db = getDB();
   if (!db) return;
 
-  busy = true;
+  setBusy(true);
   const myId = ++transferId;
   try {
     const list = db.listSyncableFiles();
@@ -167,13 +174,13 @@ export function listSyncableFiles(): void {
       if (idx < list.length) {
         setTimeout(sendBatch, 20);
       } else {
-        busy = false;
+        setBusy(false);
         Bluetooth.println(`${BLE_PREFIX}:FILES:END`);
       }
     };
     sendBatch();
   } catch (e) {
-    if (transferId === myId) busy = false;
+    if (transferId === myId) setBusy(false);
     Bluetooth.println(`${BLE_PREFIX}:ERR:${e}`);
   }
 }
@@ -190,13 +197,13 @@ export function getStorageMeta(): void {
   const db = getDB();
   if (!db) return;
 
-  busy = true;
+  setBusy(true);
   try {
     const meta = db.getStorageMeta();
-    busy = false;
+    setBusy(false);
     Bluetooth.println(`${BLE_PREFIX}:META:${JSON.stringify(meta)}`);
   } catch (e) {
-    busy = false;
+    setBusy(false);
     Bluetooth.println(`${BLE_PREFIX}:ERR:${e}`);
   }
 }
@@ -212,10 +219,12 @@ export function compactStorage(): void {
     return;
   }
 
-  busy = true;
+  setBusy(true);
   // Build the script via Array.join so Espruino allocates it in RAM rather than flash.
+  // Clear timers before compacting so no flash-mapped widget/clock timer fires before load().
   const ramScript = [
     "try{",
+    "clearInterval();clearTimeout();",
     'require("Storage").compact();',
     `Bluetooth.println("${BLE_PREFIX}:COMPACTED");`,
     "setTimeout(load,200);",
@@ -239,13 +248,13 @@ export function startBio(): void {
   const bio = getBio();
   if (!bio) return;
 
-  busy = true;
+  setBusy(true);
   try {
     bio.start();
-    busy = false;
+    setBusy(false);
     Bluetooth.println(`${BLE_PREFIX}:BIO:STARTED`);
   } catch (e) {
-    busy = false;
+    setBusy(false);
     Bluetooth.println(`${BLE_PREFIX}:ERR:${e}`);
   }
 }
@@ -263,13 +272,13 @@ export function stopBio(): void {
   const bio = getBio();
   if (!bio) return;
 
-  busy = true;
+  setBusy(true);
   try {
     bio.stop();
-    busy = false;
+    setBusy(false);
     Bluetooth.println(`${BLE_PREFIX}:BIO:STOPPED`);
   } catch (e) {
-    busy = false;
+    setBusy(false);
     Bluetooth.println(`${BLE_PREFIX}:ERR:${e}`);
   }
 }

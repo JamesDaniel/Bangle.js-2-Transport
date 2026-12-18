@@ -9,6 +9,7 @@
   "supports": ["BANGLEJS2"],
   "readme": "README.md",
   "storage": [
-    { "name": "ble.boot.js", "url": "boot.js" }
+    { "name": "ble.boot.js", "url": "boot.js" },
+    { "name": "ble.wid.js", "url": "wid.js" }
   ]
 }

@@ -31,7 +31,7 @@ const tsEs5Plugin = {
   },
 };
 
-await build({
+const commonOptions = {
   bundle: true,
   minify: true,
   format: "iife",
@@ -39,8 +39,18 @@ await build({
   target: "es5",
   plugins: [tsEs5Plugin],
   external: ["Storage", "heatshrink", "locale", "Layout", "clock_info", "sched"],
+};
+
+await build({
+  ...commonOptions,
   entryPoints: ["src/boot.ts"],
   outfile: `dist/${appId}.boot.js`,
+});
+
+await build({
+  ...commonOptions,
+  entryPoints: ["src/wid.ts"],
+  outfile: `dist/${appId}.wid.js`,
 });
 
 const infoFile = `${appId}.info`;
