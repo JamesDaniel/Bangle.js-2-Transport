@@ -1,4 +1,4 @@
-import { BioAPI, BLE_PREFIX, CHUNK_SIZE, StorageDB } from "./types";
+import { BioAPI, BLE_PREFIX, CHUNK_SIZE, StorageDB } from "../core/types";
 
 let busy = false;
 let transferId = 0;

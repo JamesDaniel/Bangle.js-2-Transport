@@ -8,8 +8,8 @@ import {
   sendFiles,
   startBio,
   stopBio,
-} from "./transport";
-import { BLE } from "./types";
+} from "./transport/transport";
+import { BLE } from "./core/types";
 
 const ble: BLE = {
   sendFiles,
