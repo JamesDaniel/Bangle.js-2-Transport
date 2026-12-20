@@ -2,8 +2,8 @@ export const BLE_PREFIX = "BLE";
 export const CHUNK_SIZE = 128;
 
 export interface OpenFileMeta {
-  flushedLines: number;
-  bufferedLines: number;
+  flushedRecords: number;
+  bufferedRecords: number;
 }
 
 export interface StorageMeta {
