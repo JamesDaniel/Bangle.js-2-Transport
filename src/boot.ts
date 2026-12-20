@@ -8,6 +8,7 @@ import {
   loadListOfAllFiles,
   resetTransport,
   sendFiles,
+  setTime,
   startBio,
   stopBio,
 } from "./transport/transport";
@@ -24,6 +25,7 @@ const ble: BLE = {
   stopBio,
   lightOn,
   lightOff,
+  setTime,
 };
 
 function teardown(): void {

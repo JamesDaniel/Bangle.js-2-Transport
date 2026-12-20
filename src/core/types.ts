@@ -49,4 +49,6 @@ export interface BLE {
   lightOn(): void;
   /** Restores saved LCD timeouts, turns the backlight off, and prints `BLE:LIGHT:OFF`. */
   lightOff(): void;
+  /** Sets the watch clock to `epochSeconds` (Unix seconds) and prints `BLE:TIME:SET`. */
+  setTime(epochSeconds: number): void;
 }

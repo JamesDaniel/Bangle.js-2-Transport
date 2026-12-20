@@ -352,3 +352,28 @@ export function lightOff(): void {
     Bluetooth.println(`${BLE_PREFIX}:ERR:${e}`);
   }
 }
+
+/**
+ * Sets the Bangle.js 2 system clock to `epochSeconds` (Unix timestamp in seconds)
+ * and prints `BLE:TIME:SET` (or `BLE:ERR:<msg>` on error).
+ */
+export function setTime(epochSeconds: number): void {
+  if (busy) {
+    Bluetooth.println(`${BLE_PREFIX}:ERR:busy`);
+    return;
+  }
+  if (typeof epochSeconds !== "number" || !isFinite(epochSeconds) || epochSeconds <= 0) {
+    Bluetooth.println(`${BLE_PREFIX}:ERR:invalid time`);
+    return;
+  }
+
+  setBusy(true);
+  try {
+    (global as unknown as { setTime: (t: number) => void }).setTime(epochSeconds);
+    setBusy(false);
+    Bluetooth.println(`${BLE_PREFIX}:TIME:SET`);
+  } catch (e) {
+    setBusy(false);
+    Bluetooth.println(`${BLE_PREFIX}:ERR:${e}`);
+  }
+}
