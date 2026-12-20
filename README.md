@@ -27,8 +27,8 @@ interface BLE {
 - `BLE.compactStorage()` — Clears timers and runs `require("Storage").compact()` from a RAM script, prints `BLE:COMPACTED`, then reloads the watch via `load()`.
 - `BLE.startBio()` — Starts biometric sensors via `BIO.start`.
 - `BLE.stopBio()` — Stops biometric sensors via `BIO.stop`.
-- `BLE.lightOn()` — Disables LCD/backlight timeouts (saving previous values) and turns the backlight on at the watch's configured brightness.
-- `BLE.lightOff()` — Restores previously saved LCD/backlight timeouts and turns the backlight off.
+- `BLE.lightOn()` — Disables the backlight timeout (saving the previous value) and turns the backlight on at the watch's configured brightness.
+- `BLE.lightOff()` — Restores the previously saved backlight timeout and turns only the backlight off.
 
 ## Wire Protocol
 
