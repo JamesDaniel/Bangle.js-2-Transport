@@ -1,3 +1,4 @@
+import { crc32Stream, toCrc32Hex } from "../core/crc32";
 import { BioAPI, BLE_PREFIX, CHUNK_SIZE, StorageDB } from "../core/types";
 
 let busy = false;
@@ -37,8 +38,11 @@ export function resetTransport(): void {
 
 /**
  * Streams all StorageFiles in `filenames` back-to-back as one raw stream:
- * `BLE:STREAM:BEGIN`, raw bytes, `BLE:STREAM:END`
+ * `BLE:STREAM:BEGIN`, raw bytes, `BLE:STREAM:END:<crc32_hex>:<byte_len>`
  * (or `BLE:ERR:<msg>` on error).
+ *
+ * Computes IEEE 802.3 CRC-32 incrementally as chunks are piped without buffering
+ * the file in RAM or reading it twice.
  */
 export function sendFiles(filenames: string[]): void {
   if (busy) {
@@ -52,13 +56,15 @@ export function sendFiles(filenames: string[]): void {
 
   setBusy(true);
   const myId = ++transferId;
+  let crc = 0;
+  let byteLen = 0;
   Bluetooth.println(`${BLE_PREFIX}:STREAM:BEGIN`);
 
   const pipeNext = (i: number): void => {
     if (transferId !== myId) return;
     if (i >= filenames.length) {
       setBusy(false);
-      Bluetooth.println(`${BLE_PREFIX}:STREAM:END`);
+      Bluetooth.println(`${BLE_PREFIX}:STREAM:END:${toCrc32Hex(crc)}:${byteLen}`);
       return;
     }
     const name = filenames[i];
@@ -68,8 +74,19 @@ export function sendFiles(filenames: string[]): void {
     }
     try {
       const f = require("Storage").open(name, "r");
-      // Native pipe handles BLE TX flow control.
-      f.pipe(Bluetooth, {
+      const source = {
+        read(n: number): string | undefined {
+          const chunk = f.read(n);
+          if (chunk && chunk.length > 0) {
+            crc = crc32Stream(chunk, crc);
+            byteLen += chunk.length;
+            return chunk;
+          }
+          return undefined;
+        },
+      };
+      // Native E.pipe handles BLE TX flow control while computing CRC32 in a single pass.
+      E.pipe(source, Bluetooth, {
         chunkSize: CHUNK_SIZE,
         end: false,
         complete: () => pipeNext(i + 1),
