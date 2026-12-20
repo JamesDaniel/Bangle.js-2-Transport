@@ -2,6 +2,8 @@ import {
   compactStorage,
   deleteFiles,
   getStorageMeta,
+  lightOff,
+  lightOn,
   listSyncableFiles,
   loadListOfAllFiles,
   resetTransport,
@@ -20,6 +22,8 @@ const ble: BLE = {
   compactStorage,
   startBio,
   stopBio,
+  lightOn,
+  lightOff,
 };
 
 function teardown(): void {

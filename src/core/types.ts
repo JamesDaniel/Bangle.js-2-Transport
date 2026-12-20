@@ -45,4 +45,8 @@ export interface BLE {
   startBio(): void;
   /** Stops biometric sensors via `BIO.stop` and prints `BLE:BIO:STOPPED`. */
   stopBio(): void;
+  /** Keeps the LCD backlight on (disabling timeouts) and prints `BLE:LIGHT:ON`. */
+  lightOn(): void;
+  /** Restores saved LCD timeouts, turns the backlight off, and prints `BLE:LIGHT:OFF`. */
+  lightOff(): void;
 }

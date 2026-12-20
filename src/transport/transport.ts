@@ -3,6 +3,7 @@ import { BioAPI, BLE_PREFIX, CHUNK_SIZE, StorageDB } from "../core/types";
 
 let busy = false;
 let transferId = 0;
+let savedTimeouts: { lcdPowerTimeout: number; backlightTimeout: number } | null = null;
 
 function setBusy(active: boolean): void {
   if (busy === active) return;
@@ -294,6 +295,63 @@ export function stopBio(): void {
     bio.stop();
     setBusy(false);
     Bluetooth.println(`${BLE_PREFIX}:BIO:STOPPED`);
+  } catch (e) {
+    setBusy(false);
+    Bluetooth.println(`${BLE_PREFIX}:ERR:${e}`);
+  }
+}
+
+/**
+ * Turns the Bangle.js 2 backlight on and disables LCD/backlight timeouts so it stays on
+ * until `lightOff()` is called (preserving the watch's configured brightness).
+ * Prints `BLE:LIGHT:ON` (or `BLE:ERR:<msg>` on error).
+ */
+export function lightOn(): void {
+  if (busy) {
+    Bluetooth.println(`${BLE_PREFIX}:ERR:busy`);
+    return;
+  }
+
+  setBusy(true);
+  try {
+    if (savedTimeouts === null) {
+      const opts = Bangle.getOptions();
+      savedTimeouts = {
+        lcdPowerTimeout: opts.lcdPowerTimeout,
+        backlightTimeout: opts.backlightTimeout,
+      };
+    }
+    Bangle.setOptions({ lcdPowerTimeout: 0, backlightTimeout: 0 });
+    Bangle.setLCDPower(1);
+    Bangle.setBacklight(1);
+    setBusy(false);
+    Bluetooth.println(`${BLE_PREFIX}:LIGHT:ON`);
+  } catch (e) {
+    setBusy(false);
+    Bluetooth.println(`${BLE_PREFIX}:ERR:${e}`);
+  }
+}
+
+/**
+ * Restores previously saved LCD/backlight timeouts (if any) and turns the backlight off.
+ * Prints `BLE:LIGHT:OFF` (or `BLE:ERR:<msg>` on error).
+ */
+export function lightOff(): void {
+  if (busy) {
+    Bluetooth.println(`${BLE_PREFIX}:ERR:busy`);
+    return;
+  }
+
+  setBusy(true);
+  try {
+    if (savedTimeouts !== null) {
+      Bangle.setOptions(savedTimeouts);
+      savedTimeouts = null;
+    }
+    Bangle.setBacklight(0);
+    Bangle.setLCDPower(0);
+    setBusy(false);
+    Bluetooth.println(`${BLE_PREFIX}:LIGHT:OFF`);
   } catch (e) {
     setBusy(false);
     Bluetooth.println(`${BLE_PREFIX}:ERR:${e}`);

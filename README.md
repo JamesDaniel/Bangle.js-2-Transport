@@ -14,6 +14,8 @@ interface BLE {
   compactStorage(): void;
   startBio(): void;
   stopBio(): void;
+  lightOn(): void;
+  lightOff(): void;
 }
 ```
 
@@ -25,6 +27,8 @@ interface BLE {
 - `BLE.compactStorage()` — Clears timers and runs `require("Storage").compact()` from a RAM script, prints `BLE:COMPACTED`, then reloads the watch via `load()`.
 - `BLE.startBio()` — Starts biometric sensors via `BIO.start`.
 - `BLE.stopBio()` — Stops biometric sensors via `BIO.stop`.
+- `BLE.lightOn()` — Disables LCD/backlight timeouts (saving previous values) and turns the backlight on at the watch's configured brightness.
+- `BLE.lightOff()` — Restores previously saved LCD/backlight timeouts and turns the backlight off.
 
 ## Wire Protocol
 
@@ -38,6 +42,8 @@ interface BLE {
 | `BLE.compactStorage()` | — | — | `BLE:COMPACTED` · `BLE:ERR:<msg>` |
 | `BLE.startBio()` | — | — | `BLE:BIO:STARTED` · `BLE:ERR:<msg>` |
 | `BLE.stopBio()` | — | — | `BLE:BIO:STOPPED` · `BLE:ERR:<msg>` |
+| `BLE.lightOn()` | — | — | `BLE:LIGHT:ON` · `BLE:ERR:<msg>` |
+| `BLE.lightOff()` | — | — | `BLE:LIGHT:OFF` · `BLE:ERR:<msg>` |
 | Overlapping call while active | — | — | `BLE:ERR:busy` |
 
 Transfer state resets automatically on completion, error, or `NRF` disconnect.
