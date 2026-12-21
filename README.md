@@ -34,7 +34,7 @@ interface BLE {
 
 | Call | Start Frame | Body | End / Error Frames |
 |---|---|---|---|
-| `BLE.sendFiles(names)` | `BLE:STREAM:BEGIN` | Concatenated file bytes | `BLE:STREAM:END:<crc32_hex>:<byte_len>` · `BLE:ERR:<msg>` |
+| `BLE.sendFiles(names)` | `BLE:STREAM:BEGIN` | Concatenated file bytes | `BLE:STREAM:END` · `BLE:ERR:<msg>` |
 | `BLE.delete(names)` | — | — | `BLE:DEL:<count>` · `BLE:ERR:<msg>` |
 | `BLE.loadListOfAllFiles()` | — | — | `BLE:LOADED` · `BLE:ERR:<msg>` |
 | `BLE.listSyncableFiles()` | `BLE:FILES:BEGIN:<count>` | One filename per line | `BLE:FILES:END` · `BLE:ERR:<msg>` |
