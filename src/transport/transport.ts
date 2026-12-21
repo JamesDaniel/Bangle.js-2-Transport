@@ -65,7 +65,8 @@ export function sendFiles(filenames: string[]): void {
     if (transferId !== myId) return;
     if (i >= filenames.length) {
       setBusy(false);
-      Bluetooth.println(`${BLE_PREFIX}:STREAM:END:${toCrc32Hex(crc)}:${byteLen}`);
+      // Bluetooth.println(`${BLE_PREFIX}:STREAM:END:${toCrc32Hex(crc)}:${byteLen}`);
+      Bluetooth.println(`${BLE_PREFIX}:STREAM:END:${byteLen}`);
       return;
     }
     const name = filenames[i];
@@ -79,7 +80,7 @@ export function sendFiles(filenames: string[]): void {
         read(n: number): string | undefined {
           const chunk = f.read(n);
           if (chunk && chunk.length > 0) {
-            crc = crc32Stream(chunk, crc);
+            // crc = crc32Stream(chunk, crc);
             byteLen += chunk.length;
             return chunk;
           }
