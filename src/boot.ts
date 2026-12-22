@@ -1,6 +1,7 @@
 import {
   compactStorage,
   deleteFiles,
+  flushAll,
   getStorageMeta,
   lightOff,
   lightOn,
@@ -20,6 +21,7 @@ const ble: BLE = {
   loadListOfAllFiles,
   listSyncableFiles,
   getStorageMeta,
+  flushAll,
   compactStorage,
   startBio,
   stopBio,

@@ -1,18 +1,12 @@
 export const BLE_PREFIX = "BLE";
 export const CHUNK_SIZE = 128;
 
-export interface OpenFileMeta {
-  flushedRecords: number;
-  bufferedRecords: number;
-}
-
 export interface StorageMeta {
   totalMb: number;
   freeWritableMb: number;
   usedMb: number;
   garbageMb: number;
   freeAfterCompactMb: number;
-  openFiles: Record<string, OpenFileMeta>;
 }
 
 export interface StorageDB {
@@ -20,6 +14,7 @@ export interface StorageDB {
   loadListOfAllFiles(): void;
   listSyncableFiles(): string[];
   getStorageMeta(): StorageMeta;
+  flushAll(): number;
   compactStorage(): void;
 }
 
@@ -39,6 +34,8 @@ export interface BLE {
   listSyncableFiles(): void;
   /** Queries `DB.getStorageMeta` and prints `BLE:META:<json>`. */
   getStorageMeta(): void;
+  /** Flushes all active streams via `DB.flushAll` and prints `BLE:FLUSHED:<count>`. */
+  flushAll(): void;
   /** Compacts flash via `DB.compactStorage` and prints `BLE:COMPACTED`. */
   compactStorage(): void;
   /** Starts biometric sensors via `BIO.start` and prints `BLE:BIO:STARTED`. */

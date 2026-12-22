@@ -210,6 +210,30 @@ export function getStorageMeta(): void {
 }
 
 /**
+ * Flushes all buffered records across active streams to flash via `DB.flushAll`,
+ * rotates non-empty files so they become syncable, and prints `BLE:FLUSHED:<count>`.
+ */
+export function flushAll(): void {
+  if (busy) {
+    Bluetooth.println(`${BLE_PREFIX}:ERR:busy`);
+    return;
+  }
+
+  const db = getDB();
+  if (!db) return;
+
+  setBusy(true);
+  try {
+    const closed = db.flushAll();
+    setBusy(false);
+    Bluetooth.println(`${BLE_PREFIX}:FLUSHED:${closed}`);
+  } catch (e) {
+    setBusy(false);
+    Bluetooth.println(`${BLE_PREFIX}:ERR:${e}`);
+  }
+}
+
+/**
  * Compacts flash storage from RAM (since `Storage.compact()` moves `.boot0` in flash and
  * invalidates flash-mapped JS functions), prints `BLE:COMPACTED`, then reloads the watch
  * via `load()` so `.boot0` (`0db`, `bio`, `ble`) re-initializes from its new flash addresses.
