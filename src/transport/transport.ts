@@ -229,6 +229,7 @@ export function getSystemInfo(): void {
 
   setBusy(true);
   try {
+    const bio = (global as unknown as { BIO?: BioAPI }).BIO;
     const info: SystemInfo = {
       battery: E.getBattery(),
       charging: Bangle.isCharging(),
@@ -241,6 +242,9 @@ export function getSystemInfo(): void {
         backlight: Bangle.isBacklightOn(),
       },
     };
+    if (bio && typeof bio.getStatus === "function") {
+      info.bio = bio.getStatus();
+    }
     setBusy(false);
     Bluetooth.println(`${BLE_PREFIX}:SYSINFO:${JSON.stringify(info)}`);
   } catch (e) {

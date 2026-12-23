@@ -9,6 +9,13 @@ export interface StorageMeta {
   freeAfterCompactMb: number;
 }
 
+export interface BioStatus {
+  hrm: boolean;
+  accel: boolean;
+  worn: boolean;
+  accelRecording: boolean;
+}
+
 export interface SystemInfo {
   battery: number;
   charging: boolean;
@@ -20,6 +27,7 @@ export interface SystemInfo {
     lcd: boolean;
     backlight: boolean;
   };
+  bio?: BioStatus;
 }
 
 export interface StorageDB {
@@ -34,6 +42,7 @@ export interface StorageDB {
 export interface BioAPI {
   start(): void;
   stop(): void;
+  getStatus?(): BioStatus;
 }
 
 export interface BLE {
