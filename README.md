@@ -11,6 +11,7 @@ interface BLE {
   loadListOfAllFiles(): void;
   listSyncableFiles(): void;
   getStorageMeta(): void;
+  getSystemInfo(): void;
   compactStorage(): void;
   startBio(): void;
   stopBio(): void;
@@ -24,6 +25,7 @@ interface BLE {
 - `BLE.loadListOfAllFiles()` — Delegates scanning flash for all `0db` files to `DB.loadListOfAllFiles`.
 - `BLE.listSyncableFiles()` — Streams closed `0db` filenames from `DB.listSyncableFiles` (in-memory, chunked for BLE TX flow control).
 - `BLE.getStorageMeta()` — Queries `DB.getStorageMeta` and responds with JSON storage stats in MB.
+- `BLE.getSystemInfo()` — Queries battery level, charging state, and sensor power states (`hrm`, `gps`, `compass`, `barometer`, `lcd`, `backlight`) and responds with JSON.
 - `BLE.compactStorage()` — Clears timers and runs `require("Storage").compact()` from a RAM script, prints `BLE:COMPACTED`, then reloads the watch via `load()`.
 - `BLE.startBio()` — Starts biometric sensors via `BIO.start`.
 - `BLE.stopBio()` — Stops biometric sensors via `BIO.stop`.
@@ -39,6 +41,7 @@ interface BLE {
 | `BLE.loadListOfAllFiles()` | — | — | `BLE:LOADED` · `BLE:ERR:<msg>` |
 | `BLE.listSyncableFiles()` | `BLE:FILES:BEGIN:<count>` | One filename per line | `BLE:FILES:END` · `BLE:ERR:<msg>` |
 | `BLE.getStorageMeta()` | — | — | `BLE:META:<json>` · `BLE:ERR:<msg>` |
+| `BLE.getSystemInfo()` | — | — | `BLE:SYSINFO:<json>` · `BLE:ERR:<msg>` |
 | `BLE.compactStorage()` | — | — | `BLE:COMPACTED` · `BLE:ERR:<msg>` |
 | `BLE.startBio()` | — | — | `BLE:BIO:STARTED` · `BLE:ERR:<msg>` |
 | `BLE.stopBio()` | — | — | `BLE:BIO:STOPPED` · `BLE:ERR:<msg>` |

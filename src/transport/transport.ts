@@ -1,4 +1,4 @@
-import { BioAPI, BLE_PREFIX, CHUNK_SIZE, StorageDB } from "../core/types";
+import { BioAPI, BLE_PREFIX, CHUNK_SIZE, StorageDB, SystemInfo } from "../core/types";
 
 let busy = false;
 let transferId = 0;
@@ -211,6 +211,38 @@ export function getStorageMeta(): void {
     const meta = db.getStorageMeta();
     setBusy(false);
     Bluetooth.println(`${BLE_PREFIX}:META:${JSON.stringify(meta)}`);
+  } catch (e) {
+    setBusy(false);
+    Bluetooth.println(`${BLE_PREFIX}:ERR:${e}`);
+  }
+}
+
+/**
+ * Queries battery level, charging state, and hardware sensor power states,
+ * printing `BLE:SYSINFO:<json>` (or `BLE:ERR:<msg>` on error).
+ */
+export function getSystemInfo(): void {
+  if (busy) {
+    Bluetooth.println(`${BLE_PREFIX}:ERR:busy`);
+    return;
+  }
+
+  setBusy(true);
+  try {
+    const info: SystemInfo = {
+      battery: E.getBattery(),
+      charging: Bangle.isCharging(),
+      sensors: {
+        hrm: Bangle.isHRMOn(),
+        gps: Bangle.isGPSOn(),
+        compass: Bangle.isCompassOn(),
+        barometer: Bangle.isBarometerOn(),
+        lcd: Bangle.isLCDOn(),
+        backlight: Bangle.isBacklightOn(),
+      },
+    };
+    setBusy(false);
+    Bluetooth.println(`${BLE_PREFIX}:SYSINFO:${JSON.stringify(info)}`);
   } catch (e) {
     setBusy(false);
     Bluetooth.println(`${BLE_PREFIX}:ERR:${e}`);

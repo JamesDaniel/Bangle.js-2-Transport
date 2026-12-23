@@ -9,6 +9,19 @@ export interface StorageMeta {
   freeAfterCompactMb: number;
 }
 
+export interface SystemInfo {
+  battery: number;
+  charging: boolean;
+  sensors: {
+    hrm: boolean;
+    gps: boolean;
+    compass: boolean;
+    barometer: boolean;
+    lcd: boolean;
+    backlight: boolean;
+  };
+}
+
 export interface StorageDB {
   deleteFiles(filenames: string[]): number;
   loadListOfAllFiles(): void;
@@ -34,6 +47,8 @@ export interface BLE {
   listSyncableFiles(): void;
   /** Queries `DB.getStorageMeta` and prints `BLE:META:<json>`. */
   getStorageMeta(): void;
+  /** Queries battery level, charging state, and sensor power states, printing `BLE:SYSINFO:<json>`. */
+  getSystemInfo(): void;
   /** Flushes all active streams via `DB.flushAll` and prints `BLE:FLUSHED:<count>`. */
   flushAll(): void;
   /** Compacts flash via `DB.compactStorage` and prints `BLE:COMPACTED`. */
