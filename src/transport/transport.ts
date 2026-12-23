@@ -161,25 +161,33 @@ export function listSyncableFiles(): void {
     const list = db.listSyncableFiles();
     Bluetooth.println(`${BLE_PREFIX}:FILES:BEGIN:${list.length}`);
 
+    if (list.length === 0) {
+      setBusy(false);
+      Bluetooth.println(`${BLE_PREFIX}:FILES:END`);
+      return;
+    }
+
     let idx = 0;
-    const sendBatch = (): void => {
-      if (transferId !== myId) return;
-      let chunk = "";
-      while (idx < list.length && chunk.length + list[idx].length + 1 <= CHUNK_SIZE) {
-        chunk += `${list[idx]}\n`;
-        idx++;
-      }
-      if (chunk.length > 0) {
-        Bluetooth.write(chunk);
-      }
-      if (idx < list.length) {
-        setTimeout(sendBatch, 20);
-      } else {
+    const source = {
+      read(n: number): string | undefined {
+        if (transferId !== myId || idx >= list.length) return undefined;
+        let chunk = `${list[idx++]}\n`;
+        while (idx < list.length && chunk.length + list[idx].length + 1 <= n) {
+          chunk += `${list[idx++]}\n`;
+        }
+        return chunk;
+      },
+    };
+    // Native E.pipe handles BLE TX flow control.
+    E.pipe(source, Bluetooth, {
+      chunkSize: CHUNK_SIZE,
+      end: false,
+      complete: () => {
+        if (transferId !== myId) return;
         setBusy(false);
         Bluetooth.println(`${BLE_PREFIX}:FILES:END`);
-      }
-    };
-    sendBatch();
+      },
+    });
   } catch (e) {
     if (transferId === myId) setBusy(false);
     Bluetooth.println(`${BLE_PREFIX}:ERR:${e}`);
